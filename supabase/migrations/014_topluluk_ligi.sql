@@ -209,14 +209,29 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $
+declare
+  liker record;
 begin
   if not old.is_draft then
+    -- Gönderi silinmeden önce, ona gelen geçerli beğenilerin XP'sini geri al.
+    for liker in
+      select user_id from public.likes
+      where post_id = old.id and user_id <> old.author_id
+    loop
+      perform public.apply_league_xp(
+        old.author_id,
+        -1,
+        'Beğeni alınan gönderi silindi',
+        'like:' || old.id::text || ':' || liker.user_id::text || ':revoked'
+      );
+    end loop;
+
     perform public.apply_league_xp(old.author_id, -10, 'Gönderi silindi', 'post:' || old.id::text || ':deleted');
   end if;
   return old;
 end;
-$$;
+$;
 
 create or replace function public.league_on_comment_insert()
 returns trigger
