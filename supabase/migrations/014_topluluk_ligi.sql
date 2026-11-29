@@ -257,7 +257,8 @@ begin
   where id = new.post_id and not is_draft;
 
   if post_author is not null and post_author <> new.user_id then
-    perform public.apply_league_xp(post_author, 1, 'Gönderine beğeni geldi', 'like:' || gen_random_uuid()::text || ':created');
+    -- Aynı kullanıcı aynı gönderiyi tekrar beğense bile XP yalnızca bir kez verilir.
+    perform public.apply_league_xp(post_author, 1, 'Gönderine beğeni geldi', 'like:' || new.post_id::text || ':' || new.user_id::text || ':received');
     perform public.evaluate_league_achievements(post_author);
   end if;
   return new;
@@ -278,7 +279,8 @@ begin
   where id = old.post_id;
 
   if post_author is not null and post_author <> old.user_id then
-    perform public.apply_league_xp(post_author, -1, 'Beğeni geri çekildi', 'like:' || gen_random_uuid()::text || ':deleted');
+    -- Beğeni geri çekilirse daha önce verilmiş puan bir kez geri alınır.
+    perform public.apply_league_xp(post_author, -1, 'Beğeni geri çekildi', 'like:' || old.post_id::text || ':' || old.user_id::text || ':revoked');
   end if;
   return old;
 end;
@@ -291,6 +293,29 @@ for each row execute function public.league_on_post_insert();
 drop trigger if exists league_post_delete on public.posts;
 create trigger league_post_delete after delete on public.posts
 for each row execute function public.league_on_post_delete();
+
+-- Taslak daha sonra yayımlanırsa XP yalnızca yayımlama anında verilir.
+create or replace function public.league_on_post_publish()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  if old.is_draft and not new.is_draft then
+    perform public.apply_league_xp(new.author_id, 10, 'Gönderi paylaştın', 'post:' || new.id::text || ':created');
+    perform public.evaluate_league_achievements(new.author_id);
+  elsif not old.is_draft and new.is_draft then
+    perform public.apply_league_xp(new.author_id, -10, 'Gönderi taslağa alındı', 'post:' || new.id::text || ':unpublished');
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists league_post_publish on public.posts;
+create trigger league_post_publish after update of is_draft on public.posts
+for each row when (old.is_draft is distinct from new.is_draft)
+execute function public.league_on_post_publish();
 
 drop trigger if exists league_comment_insert on public.comments;
 create trigger league_comment_insert after insert on public.comments
