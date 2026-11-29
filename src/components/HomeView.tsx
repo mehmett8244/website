@@ -16,8 +16,9 @@ export default function HomeView({ userId }: { userId: string }) {
         <Link href="/ayarlar" onClick={() => setMenu(false)} className={t}>Ayarlar</Link>
         <div className="flex items-center justify-between border-t border-line px-3 pt-2 text-sm">Tema<ThemeToggle /></div><button className={`${t} flex items-center gap-2`} onClick={out}><LogOut size={16} />Çıkış yap</button></div>}</div>
     <div className="hidden gap-5 py-5 font-semibold md:flex">{(["foryou", "following"] as const).map((k) => <button key={k} onClick={() => setTab(k)} className={tab === k ? "" : "opacity-50"}>{k === "foryou" ? "Senin için" : "Takip ettiklerin"}</button>)}</div>
-    
-<Link
+
+{/* IRMAGIN DOGUM GUNU
+ <Link
   href="/dogum-gunu"
   className="group mb-5 flex items-center justify-between overflow-hidden rounded-2xl border border-pink-400/20 bg-gradient-to-r from-purple-600/20 via-pink-500/15 to-purple-600/20 p-4 transition-all duration-300 hover:border-pink-400/50 hover:shadow-lg hover:shadow-pink-500/10"
 >
@@ -40,6 +41,8 @@ export default function HomeView({ userId }: { userId: string }) {
     →
   </span>
 </Link>
+*/}
+
 
     <Notes userId={userId} /><Stories userId={userId} /><Feed userId={userId} tab={tab} /></div>);
 }
