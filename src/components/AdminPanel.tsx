@@ -3,12 +3,13 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { WordsTab, AppealsTab, LogsTab, CommunitiesTab, VerifyTab, ChartsTab, RewardsTab } from "./ModTabs";
 import RanksTab, { RankRow } from "./RanksTab";
+import LeagueAdminTab from "./LeagueAdminTab";
 type R = { id: string; reason: string; created_at: string; post_id: string | null; user_id: string | null; rep: { username: string } | null; tgt: { username: string } | null; posts: { id: string; body: string | null; media_url: string | null; profiles: { username: string } } | null };
 type U = { id: string; username: string; role: string; is_verified: boolean; banned: boolean; rank_id: string | null };
 type P = { id: string; body: string | null; media_url: string | null; profiles: { username: string } };
 const LBL: Record<string, string> = { users: "Kullanıcı", new_users_7d: "Son 7 gün yeni", posts: "Gönderi", comments: "Yorum", messages: "Mesaj", active_stories: "Aktif hikâye", open_reports: "Açık şikâyet", banned: "Askıdaki hesap" };
 export default function AdminPanel() {
-  const sb = supabase(); const [tab, setTab] = useState<"stats" | "reports" | "users" | "posts" | "ranks" | "words" | "appeals" | "logs" | "communities" | "verify" | "charts" | "rewards">("stats"); const [role, setRole] = useState("moderator"); const [msg, setMsg] = useState("");
+  const sb = supabase(); const [tab, setTab] = useState<"stats" | "reports" | "users" | "posts" | "ranks" | "words" | "appeals" | "logs" | "communities" | "verify" | "charts" | "rewards" | "league">("stats"); const [role, setRole] = useState("moderator"); const [msg, setMsg] = useState("");
   const [stats, setStats] = useState<Record<string, number>>({}); const [reports, setReports] = useState<R[]>([]); const [users, setUsers] = useState<U[]>([]); const [posts, setPosts] = useState<P[]>([]); const [q, setQ] = useState(""); const [ranks, setRanks] = useState<RankRow[]>([]);
   const load = useCallback(async () => {
     const { data: { user } } = await sb.auth.getUser(); if (user) { const { data: me } = await sb.from("profiles").select("role").eq("id", user.id).maybeSingle(); if (me) setRole(me.role); }
@@ -22,7 +23,7 @@ export default function AdminPanel() {
   const run = async (p: PromiseLike<{ error: any }>) => { const { error } = await p; setMsg(error ? "İşlem reddedildi: " + error.message : ""); load(); };
   const b = "rounded-lg border border-line bg-bg px-3 py-1 text-xs font-semibold hover:border-accent";
   const only = <p className="py-10 text-center opacity-60">Bu bölümü yalnızca yöneticiler kullanabilir.</p>;
-  const tabs = [["stats", "İstatistik"], ["reports", "Şikâyetler"], ["users", "Kullanıcılar"], ["posts", "İçerik"], ["ranks", "Rütbeler"], ["words", "Kelime filtresi"], ["appeals", "İtirazlar"], ["logs", "İşlem kaydı"], ["charts", "Grafikler"], ["communities", "Topluluklar"], ["verify", "Doğrulama"], ["rewards", "Davet ödülleri"]] as const;
+  const tabs = [["stats", "İstatistik"], ["reports", "Şikâyetler"], ["users", "Kullanıcılar"], ["posts", "İçerik"], ["ranks", "Rütbeler"], ["words", "Kelime filtresi"], ["appeals", "İtirazlar"], ["logs", "İşlem kaydı"], ["charts", "Grafikler"], ["communities", "Topluluklar"], ["verify", "Doğrulama"], ["rewards", "Davet ödülleri"], ["league", "Lig başarımları"]] as const;
   return (<div className="mx-auto max-w-3xl p-4"><h1 className="mb-3 text-xl font-bold">Yönetim paneli <span className="text-sm font-normal opacity-60">({role === "admin" ? "yönetici" : "moderatör"})</span></h1>
     <div className="mb-4 flex gap-2 overflow-x-auto">{tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? "bg-accent text-on" : "border border-line bg-card"}`}>{l}</button>)}</div>
     {msg && <p role="alert" className="mb-3 text-sm text-red-500">{msg}</p>}
@@ -40,6 +41,7 @@ export default function AdminPanel() {
         <button className={b} onClick={() => { const r = prompt("Uyarı metni:"); if (r) run(sb.rpc("warn_user", { u: u.id, reason: r })); }}>Uyar</button>
         {u.role !== "admin" && <button className={b} onClick={() => run(sb.rpc("admin_set_banned", { u: u.id, v: !u.banned }))}>{u.banned ? "Askıyı kaldır" : "Askıya al"}</button>}</div>)}</div></>}
     {tab === "ranks" && (role === "admin" ? <RanksTab ranks={ranks} reload={load} /> : <p className="py-10 text-center opacity-60">Rütbeleri yalnızca yöneticiler yönetebilir.</p>)}
+    {tab === "league" && (role === "admin" ? <LeagueAdminTab /> : only)}
     {tab === "charts" && <ChartsTab />}{tab === "communities" && (role === "admin" ? <CommunitiesTab /> : only)}{tab === "verify" && (role === "admin" ? <VerifyTab /> : only)}{tab === "rewards" && (role === "admin" ? <RewardsTab /> : only)}
     {tab === "words" && <WordsTab />}{tab === "appeals" && <AppealsTab />}{tab === "logs" && <LogsTab />}
     {tab === "posts" && <div className="space-y-2">{posts.map((p) => <div key={p.id} className="flex items-center gap-3 rounded-xl border border-line bg-card p-3 text-sm">
